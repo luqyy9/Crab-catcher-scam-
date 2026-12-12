@@ -53,6 +53,21 @@ The model receives the rules-engine signals, the detected scam scenarios, the co
 
 Weights sum to a 0-100 score with combination bonuses. `0-29` low, `30-64` medium, `65+` high. Any `critical` signal (fake bank domain, IP login page, userinfo trick, OTP request) floors the score at 68, and each recognised scam scenario carries its own minimum (OTP theft 85, money mule 88, investment/job/romance 70). A "high" verdict from either engine is never diluted below the high band.
 
+### 4. What to do next (`lib/guidance/`)
+
+After a check, the result panel shows a calm, plain-language action plan. It is not hard-coded in the UI: all steps, reasons, don'ts, branches and contacts live in `lib/guidance/config.ts`.
+
+- **When it appears:** full guidance for Medium ("Suspicious") and High ("Likely scam"), a lighter `could-not-check` version when the request fails, and a short "stay careful" reminder for Low. A low score is never presented as a guarantee.
+- **Verdict summary:** one sentence naming the strongest reason the message was flagged.
+- **Do this now:** 3-5 numbered steps, ordered by urgency and tailored to the detected scam type.
+- **Don't do this:** the ten forbidden actions, each with a one-line reason, ordered so the most relevant ones come first.
+- **If you already did something:** yes/no branches for clicking a link, entering a password, sharing bank details, sharing an OTP or sending money, and installing an app or file. Answering "Yes" reveals the recovery steps.
+- **Evidence and reporting:** screenshots, blocking, official contacts, and a "Copy report summary" button containing the sender, defanged message, links, verdict and reasons.
+- **Warn others:** a defanged copy of the message (`hxxps[:]//example[.]com`), so links cannot be clicked.
+- **Checklist:** ticks are stored in `localStorage` under `crabcatcher.guidance.v1:<fingerprint>`. Only the ticked step ids and a non-reversible fingerprint are stored, never the message text. The user can clear the checklist at any time.
+
+Reporting contacts are in `CONTACTS` in `lib/guidance/config.ts`. Each entry has a `lastVerified` date and official `sources`. When you edit one, check the official page first and update the date. Current entries (verified 2026-12-09) cover the NSRC 997 hotline, PDRM CCID / Semak Mule, Bank Negara Malaysia BNMTELELINK, the Securities Commission, Cyber999 and the MCMC Consumer Care Centre.
+
 ---
 
 ## Features
@@ -63,7 +78,11 @@ Weights sum to a 0-100 score with combination bonuses. `0-29` low, `30-64` mediu
 - **In-place highlighting** of suspicious phrases and links, colour-coded by severity
 - Link breakdown: real host, risk level and the reasons it was flagged
 - Plain-language explanations for every red flag
-- Safe verification checklist plus "if you already replied or paid" guidance
+- **"What to do next"** guidance that is shown automatically for Suspicious and Likely scam results
+- Scam-type tailoring: bank phishing, parcel delivery, investment, job, romance, authority impersonation and tech support
+- Numbered steps with a reason beside each one, a full "don't do this" list, and yes/no branches for what you already did
+- Tickable checklist with progress saved on your device, plus a "Copy report summary" button
+- Official Malaysian reporting contacts in an easy-to-update config file, with a last-verified date
 - Detected links are **never clickable** — you cannot accidentally open a phishing page from the app
 - **English + Bahasa Melayu** UI, lexicons and reports
 - Local scan history (browser `localStorage` only, capped at 15 entries)
@@ -116,7 +135,7 @@ Supported provider ids for `AI_PROVIDER`: `openai`, `groq`, `gemini`, `openroute
 | `npm run dev` | Development server |
 | `npm run build` | Production build |
 | `npm start` | Serve the production build |
-| `npm test` | Run the detection test suite (Vitest) |
+| `npm test` | Run the detection and guidance test suite (Vitest) |
 | `npm run typecheck` | `tsc --noEmit` |
 
 On Windows you can also double-click **`start-app.cmd`**, which installs dependencies on first run, starts the server and opens the browser.
@@ -157,11 +176,17 @@ app/
 components/
   Analyzer.tsx             input, samples, request lifecycle
   ResultPanel.tsx          verdict, flags, links, advice
+  WhatToDoNext.tsx         tailored steps, checklist, branches, contacts, report copy
   HighlightedMessage.tsx   span merging + rendering
   RiskGauge.tsx            SVG risk meter
   HistoryPanel.tsx         local scan history drawer
   Providers.tsx            language context (EN/BM)
 lib/
+  guidance/
+    config.ts              steps, don'ts, branches, contacts, labels (EN/BM)
+    scam-type.ts           maps engine evidence to a plain scam type
+    build.ts               plan builder, defanging, sanitising, report summary
+    guidance.test.ts       21 tests
   detection/
     analyze.ts             orchestrator
     lexicons.ts            bilingual phrase rules
@@ -188,8 +213,9 @@ lib/
 
 - Messages are posted to this app's own `/api/analyze` route and are **not stored on the server**.
 - Scan history lives in your browser's `localStorage` and is never uploaded.
+- The "What to do next" checklist stores only ticked step ids and a non-reversible fingerprint, never the message text. It is saved in `localStorage` and can be cleared from the guidance panel.
 - If an API key is configured, the message text is forwarded to the model provider for that single request.
-- The app never fetches or renders the links it finds.
+- The app never fetches or renders the links it finds. Detected links stay plain text.
 
 ## Limitations
 

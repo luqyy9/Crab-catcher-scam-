@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Header } from "./Header";
 import { HistoryPanel } from "./HistoryPanel";
 import { ResultPanel } from "./ResultPanel";
+import { WhatToDoNext } from "./WhatToDoNext";
 import { useLang } from "./Providers";
 import { SAMPLES } from "@/lib/samples";
 import {
@@ -23,6 +24,9 @@ const MIN_LOADING_MS = 650;
 export function Analyzer() {
   const { t, lang } = useLang();
   const [text, setText] = useState("");
+  // The text that produced the current result. Editing the box afterwards must
+  // not rewrite the verdict, the highlights or the saved checklist key.
+  const [analyzedText, setAnalyzedText] = useState("");
   const [result, setResult] = useState<AnalyzeResponse["result"] | null>(null);
   const [meta, setMeta] = useState<AnalyzeResponse["meta"] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -68,6 +72,9 @@ export function Analyzer() {
       });
 
       if (!response.ok) {
+        // Never leave a stale verdict on screen for a check that just failed.
+        setResult(null);
+        setMeta(null);
         if (response.status === 429) setError("rate");
         else if (response.status === 400) setError(trimmed.length > MAX_CHARS ? "long" : "short");
         else setError("generic");
@@ -85,6 +92,7 @@ export function Analyzer() {
 
       setResult(data.result);
       setMeta(data.meta);
+      setAnalyzedText(trimmed);
       setHistory(
         addHistory({
           text: trimmed,
@@ -94,6 +102,8 @@ export function Analyzer() {
         }),
       );
     } catch {
+      setResult(null);
+      setMeta(null);
       setError("network");
     } finally {
       setLoading(false);
@@ -123,6 +133,7 @@ export function Analyzer() {
     setResult(null);
     setMeta(null);
     setText("");
+    setAnalyzedText("");
     setError(null);
     textareaRef.current?.focus();
   }, []);
@@ -317,6 +328,12 @@ export function Analyzer() {
           )}
         </section>
 
+        {!result && (error === "network" || error === "rate" || error === "generic") && (
+          <div className="mt-4">
+            <WhatToDoNext text={text} result={null} forceMode="could-not-check" />
+          </div>
+        )}
+
         {!result && (
           <section className="stagger-children mt-4 grid gap-3 sm:grid-cols-3">
             {t.features.map((feature, index) => (
@@ -353,7 +370,7 @@ export function Analyzer() {
         {result && (
           <div ref={resultRef} className="mt-4 scroll-mt-24">
             <ResultPanel
-              text={text}
+              text={analyzedText}
               result={result}
               onReset={reset}
               aiNote={aiNote}

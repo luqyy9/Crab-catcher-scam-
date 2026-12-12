@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { HighlightedMessage, type Highlight, type HighlightTone } from "./HighlightedMessage";
 import { RiskGauge } from "./RiskGauge";
+import { WhatToDoNext } from "./WhatToDoNext";
 import { useLang } from "./Providers";
 import { signalCopy } from "@/lib/signal-copy";
 import type { AnalysisResult, RiskLevel, Severity } from "@/lib/detection/types";
@@ -244,15 +245,17 @@ export function ResultPanel({ text, result, onReset, aiNote, aiProvider }: Resul
         </div>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
-        <div className="stagger-children space-y-4">
-          <section className="panel p-5">
-            <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-2">
-              {t.highlightTitle}
-            </h2>
-            <HighlightedMessage text={text} highlights={highlights} />
-          </section>
+      <WhatToDoNext text={text} result={result} />
 
+      <div className="stagger-children space-y-4">
+        <section className="panel p-5">
+          <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-2">
+            {t.highlightTitle}
+          </h2>
+          <HighlightedMessage text={text} highlights={highlights} />
+        </section>
+
+        <div className="grid gap-4 lg:grid-cols-2">
           <section className="panel p-5">
             <h2 className="mb-3 flex items-center justify-between gap-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-2">
               <span>{t.linksTitle}</span>
@@ -367,41 +370,9 @@ export function ResultPanel({ text, result, onReset, aiNote, aiProvider }: Resul
           </section>
         </div>
 
-        <div className="stagger-children space-y-4">
-          <section className="panel p-5">
-            <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-2">
-              {t.verifyTitle}
-            </h2>
-            <ol className="space-y-3">
-              {result.verificationSteps.map((step, index) => (
-                <li key={step} className="group flex gap-3">
-                  <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border border-safe/30 bg-safe/10 font-mono text-[10px] text-safe transition-all duration-200 group-hover:scale-110 group-hover:border-safe/60 group-hover:bg-safe/20">
-                    {index + 1}
-                  </span>
-                  <p className="text-[12.5px] leading-5 text-chalk/85">{step}</p>
-                </li>
-              ))}
-            </ol>
-          </section>
-
-          <section className="panel border-danger/20 p-5">
-            <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-danger/80">
-              {t.ifScammedTitle}
-            </h2>
-            <ul className="space-y-2">
-              {result.ifScammed.map((step) => (
-                <li key={step} className="flex gap-2 text-[12.5px] leading-5 text-chalk/85">
-                  <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-danger/70" />
-                  {step}
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          {!result.aiUsed && (
-            <p className="px-1 text-[11px] leading-5 text-mist-2">{aiNote ?? t.aiOffHint}</p>
-          )}
-        </div>
+        {!result.aiUsed && (
+          <p className="px-1 text-[11px] leading-5 text-mist-2">{aiNote ?? t.aiOffHint}</p>
+        )}
       </div>
     </div>
   );
