@@ -14,11 +14,15 @@ const bodySchema = z.object({
 
 const WINDOW_MS = 10 * 60 * 1000;
 const LIMIT = 30;
+// Hard cap for the whole process so a spoofed x-forwarded-for header cannot
+// bypass the per-IP limit and burn provider credits.
+const GLOBAL_LIMIT = 240;
+const MAX_BODY_BYTES = 32 * 1024;
+
 const buckets = new Map<string, { count: number; resetAt: number }>();
+let globalBucket = { count: 0, resetAt: 0 };
 
-function allowRequest(key: string): boolean {
-  const now = Date.now();
-
+function allowRequest(key: string, now: number): boolean {
   if (buckets.size > 5000) {
     for (const [bucketKey, bucket] of buckets) {
       if (bucket.resetAt < now) buckets.delete(bucketKey);
@@ -37,6 +41,16 @@ function allowRequest(key: string): boolean {
   return true;
 }
 
+function allowGlobal(now: number): boolean {
+  if (now >= globalBucket.resetAt) {
+    globalBucket = { count: 1, resetAt: now + WINDOW_MS };
+    return true;
+  }
+  if (globalBucket.count >= GLOBAL_LIMIT) return false;
+  globalBucket.count += 1;
+  return true;
+}
+
 function clientKey(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for");
   const ip = forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "local";
@@ -44,8 +58,17 @@ function clientKey(request: Request): string {
 }
 
 export async function POST(request: Request) {
-  if (!allowRequest(clientKey(request))) {
-    return NextResponse.json({ error: "rate-limited" }, { status: 429 });
+  const declaredSize = Number(request.headers.get("content-length") ?? "");
+  if (Number.isFinite(declaredSize) && declaredSize > MAX_BODY_BYTES) {
+    return NextResponse.json({ error: "payload-too-large" }, { status: 413 });
+  }
+
+  const now = Date.now();
+  if (!allowGlobal(now) || !allowRequest(clientKey(request), now)) {
+    return NextResponse.json(
+      { error: "rate-limited" },
+      { status: 429, headers: { "Retry-After": "60" } },
+    );
   }
 
   let payload: unknown;

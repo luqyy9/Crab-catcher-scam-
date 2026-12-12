@@ -94,8 +94,11 @@ Reporting contacts are in `CONTACTS` in `lib/guidance/config.ts`. Each entry has
 
 ## Getting started
 
+Requires Node.js 24 LTS (pinned in `.nvmrc`).
+
 ```bash
-npm install
+nvm use        # or: fnm use
+npm ci         # exact versions from package-lock.json
 npm run dev
 ```
 
@@ -139,6 +142,17 @@ Supported provider ids for `AI_PROVIDER`: `openai`, `groq`, `gemini`, `openroute
 | `npm run typecheck` | `tsc --noEmit` |
 
 On Windows you can also double-click **`start-app.cmd`**, which installs dependencies on first run, starts the server and opens the browser.
+
+### Working with collaborators
+
+- Use the pinned Node version: `nvm use` (or `fnm use`) reads `.nvmrc` (Node 24 LTS).
+- Install with `npm ci` so everyone gets the exact dependency tree from `package-lock.json`.
+- Before every push run `npm run typecheck` and `npm test`. CI (`.github/workflows/ci.yml`) runs those plus `npm run build` on every push and pull request to `main`. A production-dependency audit (`npm audit --omit=dev`) also runs in CI.
+- Never commit `.env.local` or an API key. `.env` and `.env.*` are gitignored; only `.env.example` is tracked.
+- Commit `package-lock.json` whenever dependencies change. Do not edit it by hand.
+- Dependabot opens weekly npm PRs (minor/patch grouped) and monthly GitHub Actions PRs. Run the checks before merging.
+- On GitHub, protect `main`: require a pull request and the **Typecheck, test, build** check before merging.
+- Keep `.next/` and `node_modules/` out of git (already ignored). If a build fails with `EINVAL ... readlink` inside `.next` on OneDrive, stop all `next dev` processes, delete `.next`, and rebuild.
 
 ### Demo links
 
